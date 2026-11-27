@@ -17,20 +17,28 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>1.0.0-beta.1</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>3</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Virtual Extended Keyboard Mouse uses VoiceOver to speak what it clicked and the mouse coordinates.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2018 Chi Kim. All rights reserved.</string>
 	<key>NSMainStoryboardFile</key>
 	<string>Main</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSUserNotificationAlertStyle</key>
+	<string>alert</string>
+	<key>SUFeedURL</key>
+	<string>https://chigkim.github.io/Virtual-Extended-Keyboard/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ofVGoHbzXlM0JFWqISYkWokIdXAtq9gJu7hMnbKLY0E=</string>
 </dict>
 </plist>
