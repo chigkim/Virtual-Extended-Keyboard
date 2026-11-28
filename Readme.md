@@ -55,7 +55,7 @@ The app picks the mapping automatically depending on whether your Mac has touch 
 ## Mouse Commands
 Press control+escape or choose Enable Mouse in menu extra to turn on mouse commands. The other commands work only while they're on.
 
-* Modifiers+`: Click at the mouse pointer while holding the modifiers. For example, shift+` does shift-click, and command+option+` does command+option-click. It works with any combination of command, option, control, and shift. While mouse commands are on, shift+` doesn't type ~.
+* Modifiers+\`: Click at the mouse pointer while holding the modifiers. For example, shift+\` does shift-click, and command+option+\` does command+option-click. It works with any combination of command, option, control, and shift. While mouse commands are on, shift+\` doesn't type ~.
 * Command+option+shift+arrows: Move the mouse pointer 10 points.
 * Command+option+shift+m: Show the mouse menu.
 * Command+option+shift+c: Show the saved clicks menu.

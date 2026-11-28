@@ -346,6 +346,7 @@ def create_release(args):
 	create_github_release(tag, changelog)
 	note = render_release_note(changelog, archives_release_note_path(tag))
 	run([str(find_generate_appcast()), str(ARCHIVES)])
+	DOCS.mkdir(exist_ok=True)
 	note.rename(docs_release_note_path(tag))
 
 	download = upload_release_asset(tag, zip_file)
