@@ -25,6 +25,8 @@ struct SavedClick: Codable, Equatable {
 	var option = false
 	var control = false
 	var shift = false
+	/// Runs the click when the front app and window match. Missing in clicks saved before shortcuts existed.
+	var shortcut: ClickShortcut?
 
 	var modifiers: CGEventFlags {
 		var flags: CGEventFlags = []
@@ -73,6 +75,17 @@ struct SavedClick: Codable, Equatable {
 enum ClickStore {
 	static let didChange = Notification.Name("ClickStoreDidChange")
 	private static let key = "savedClicks"
+	private static var cachedShortcuts: Set<ClickShortcut>?
+
+	/// Every shortcut in use. The event tap checks each key against it, so it is kept rather than decoded each time.
+	static var shortcuts: Set<ClickShortcut> {
+		if let shortcuts = cachedShortcuts {
+			return shortcuts
+		}
+		let shortcuts = Set(clicks.compactMap { $0.shortcut })
+		cachedShortcuts = shortcuts
+		return shortcuts
+	}
 
 	/// Sorted by name.
 	static var clicks: [SavedClick] {
@@ -109,6 +122,7 @@ enum ClickStore {
 	private static func write(_ clicks: [SavedClick]) {
 		guard let data = try? JSONEncoder().encode(clicks) else { return }
 		UserDefaults.standard.set(data, forKey: key)
+		cachedShortcuts = nil
 		NotificationCenter.default.post(name: didChange, object: nil)
 	}
 
@@ -120,5 +134,19 @@ enum ClickStore {
 		let anyWindow = all.filter { !$0.app.isEmpty && $0.window.isEmpty && $0.matchesApp(appName) }
 		let global = all.filter { $0.app.isEmpty && $0.window.isEmpty }
 		return (here, anyWindow, global)
+	}
+
+	/// The click `shortcut` runs in front of `appName` and its window, picked in the click menu's order: a click for the window, then for any window of the app, then a global click.
+	/// `windowTitle` is only asked for when a click for a particular window has the shortcut, because it needs Accessibility calls to the front app.
+	static func click(for shortcut: ClickShortcut, appName: String, windowTitle: () -> String?, in clicks: [SavedClick] = ClickStore.clicks) -> SavedClick? {
+		let candidates = clicks.filter { $0.shortcut == shortcut && $0.matchesApp(appName) }
+		let forWindow = candidates.filter { !$0.window.isEmpty }
+		if !forWindow.isEmpty {
+			let title = windowTitle()
+			if let click = forWindow.first(where: { $0.matchesWindow(title) }) {
+				return click
+			}
+		}
+		return candidates.first { !$0.app.isEmpty && $0.window.isEmpty } ?? candidates.first { $0.app.isEmpty && $0.window.isEmpty }
 	}
 }

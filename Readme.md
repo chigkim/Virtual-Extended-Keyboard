@@ -5,7 +5,7 @@ Virtual Extended Keyboard Mouse allows you to type numpad using Mac keyboard wit
 Virtual Extended Keyboard Mouse is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY, expressed or implied, of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. Please see the [GNU General Public License](http://www.gnu.org/licenses/) for more details.
 
 ## Download
-Here is the direct link to download [Virtual Extended Keyboard Mouse v1.0.0-beta.1.](https://github.com/chigkim/Virtual-Extended-Keyboard/releases/download/v1.0.0-beta.1/Virtual-Extended-Keyboard-Mouse_v1.0.0-beta.1.zip)
+Here is the direct link to download [Virtual Extended Keyboard Mouse v1.0.0-beta.2.](https://github.com/chigkim/Virtual-Extended-Keyboard/releases/download/v1.0.0-beta.2/Virtual-Extended-Keyboard-Mouse_v1.0.0-beta.2.zip)
 
 ## Installation
 * It requires macOS 12 or later.
@@ -80,3 +80,12 @@ Press control+escape or choose Enable Mouse in menu extra to turn on mouse comma
 * Press command+option+shift+c to show the saved clicks menu.
 * The app won't click if the front application or window doesn't match the saved click.
 * After you run a saved click, the menu also shows Update (name) to Pointer…. It moves that saved click to where the mouse pointer is.
+
+### Shortcuts
+* In New Click or Manage Clicks, choose Record Shortcut and press the keys. Escape cancels. Clear Shortcut removes the shortcut.
+* A shortcut needs command, option, or control, unless it's a function key such as f6.
+* A shortcut runs the saved click only when the front application and window match. Otherwise the keys go to the application as usual.
+* Shortcuts work only while mouse commands are on.
+* VoiceOver speaks the name of the click when it runs.
+* Several saved clicks can share a shortcut, for example one per application. If more than one matches, a click for the front window runs first, then a click for any window of the application, then a click that works anywhere.
+* The saved clicks menu shows the shortcut next to the click that it would run.

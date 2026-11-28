@@ -22,6 +22,14 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 	private let control = NSButton(checkboxWithTitle: "Control", target: nil, action: nil)
 	private let shift = NSButton(checkboxWithTitle: "Shift", target: nil, action: nil)
 	private var checkboxes: [NSButton] { return [appIsRegex, windowIsRegex, usesScreenCoordinates, command, option, control, shift] }
+	private let shortcutName = NSTextField(labelWithString: "None")
+	private let recordButton = NSButton(title: "Record Shortcut", target: nil, action: nil)
+	private let clearButton = NSButton(title: "Clear Shortcut", target: nil, action: nil)
+	private var shortcut: ClickShortcut?
+	/// The click in the form, so another click with the same shortcut can be named.
+	private var clickID: UUID?
+	/// Only one form records at a time. Starting in one stops the other.
+	private static weak var recordingForm: ClickForm?
 
 	/// The window the click was made in. Turning screen coordinates on or off converts X and Y with it.
 	var windowFrame: CGRect?
@@ -38,6 +46,11 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 			checkbox.target = self
 			checkbox.action = #selector(checkboxChanged(_:))
 		}
+		shortcutName.setAccessibilityLabel("Shortcut")
+		recordButton.target = self
+		recordButton.action = #selector(recordShortcut)
+		clearButton.target = self
+		clearButton.action = #selector(clearShortcut)
 	}
 
 	private static func field(_ label: String) -> NSTextField {
@@ -67,6 +80,7 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 			[ClickForm.label("X:"), x],
 			[ClickForm.label("Y:"), y],
 			[ClickForm.label("Modifiers:"), modifiers],
+			[ClickForm.label("Shortcut:"), NSStackView(views: [shortcutName, recordButton, clearButton])],
 		])
 		grid.column(at: 0).xPlacement = .trailing
 		grid.rowAlignment = .firstBaseline
@@ -87,6 +101,10 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 		option.state = click.option ? .on : .off
 		control.state = click.control ? .on : .off
 		shift.state = click.shift ? .on : .off
+		stopRecording()
+		clickID = click.id
+		shortcut = click.shortcut
+		shortcutName.stringValue = shortcut?.name ?? "None"
 	}
 
 	/// Copies the fields into `click`. Returns what is wrong, if anything; then `click` must not be saved.
@@ -102,6 +120,7 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 		click.option = option.state == .on
 		click.control = control.state == .on
 		click.shift = shift.state == .on
+		click.shortcut = shortcut
 		if click.name.isEmpty {
 			return "Enter a click name."
 		}
@@ -128,6 +147,62 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 			convertCoordinates()
 		}
 		onChange?()
+	}
+
+	// MARK: Shortcut
+
+	/// The next key the user presses becomes the shortcut. Escape cancels.
+	@objc private func recordShortcut() {
+		ClickForm.recordingForm?.stopRecording()
+		ClickForm.recordingForm = self
+		announce("Press the shortcut. Escape cancels.")
+		MouseCommands.shared.shortcutRecorder = { [weak self] key in self?.recorded(key) }
+	}
+
+	/// Called when the dialog or window holding the form closes, or the form shows another click, so the next key is not taken.
+	func stopRecording() {
+		guard ClickForm.recordingForm === self else { return }
+		ClickForm.recordingForm = nil
+		MouseCommands.shared.shortcutRecorder = nil
+	}
+
+	private func recorded(_ key: (keyCode: Int64, flags: CGEventFlags)?) {
+		ClickForm.recordingForm = nil
+		guard let key = key else { return }
+		let modifiers = key.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
+		if key.keyCode == 53 && modifiers.isEmpty {
+			announce("Canceled.")
+			return
+		}
+		guard let pressed = ClickShortcut(keyCode: key.keyCode, flags: key.flags) else {
+			announce("Fn keys type the numpad and function keys. Use command, option or control instead.")
+			return
+		}
+		if let problem = pressed.problem {
+			announce(problem)
+			return
+		}
+		shortcut = pressed
+		shortcutName.stringValue = pressed.name
+		if let other = ClickStore.clicks.first(where: { $0.id != clickID && $0.shortcut == pressed }) {
+			announce("\(pressed.name). Also the shortcut for \(other.name).")
+		} else {
+			announce(pressed.name)
+		}
+		onChange?()
+	}
+
+	@objc private func clearShortcut() {
+		stopRecording()
+		shortcut = nil
+		shortcutName.stringValue = "None"
+		announce("Shortcut cleared.")
+		onChange?()
+	}
+
+	/// Recording happens without focus moving, so VoiceOver speaks what happened. The Shortcut label shows the result.
+	private func announce(_ text: String) {
+		MouseCommands.shared.say(text)
 	}
 
 	/// Keeps X and Y pointing at the same spot when the user switches between window and screen coordinates.
@@ -159,7 +234,9 @@ enum ClickEditor {
 			if let problem = problem {
 				MouseCommands.shared.say(problem)
 			}
-			guard MouseCommands.shared.runDialog(alert) == .alertFirstButtonReturn else { return nil }
+			let response = MouseCommands.shared.runDialog(alert)
+			form.stopRecording()
+			guard response == .alertFirstButtonReturn else { return nil }
 			problem = form.read(into: &click)
 			if problem != nil {
 				continue

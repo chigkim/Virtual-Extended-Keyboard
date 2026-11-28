@@ -15,11 +15,17 @@ extension MouseCommands {
 		let window = frontWindow()
 		let pointer = mouseLocation()
 		let groups = ClickStore.groups(appName: appName, windowTitle: window?.title)
+		let clicks = ClickStore.clicks
 		var choices = [MenuChoice]()
 		func clickItem(_ click: SavedClick) -> NSMenuItem {
 			let choice = MenuChoice(click.name) { self.run(click, appName: appName, window: window) }
 			choices.append(choice)
-			return choice.item()
+			let item = choice.item()
+			// Only the click the shortcut would run here shows it. Another click with the same shortcut, for this window or app, comes first.
+			if let shortcut = click.shortcut, ClickStore.click(for: shortcut, appName: appName, windowTitle: { window?.title }, in: clicks)?.id == click.id {
+				shortcut.show(in: item)
+			}
+			return item
 		}
 		func submenu(_ title: String, _ clicks: [SavedClick]) -> NSMenuItem {
 			let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")

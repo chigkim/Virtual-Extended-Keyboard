@@ -13,6 +13,7 @@
 		EAF10A042199F20000000001 /* Permissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF10A032199F20000000001 /* Permissions.swift */; };
 		EAF10A062199F20000000001 /* LoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF10A052199F20000000001 /* LoginItem.swift */; };
 		EAF10A082199F20000000001 /* KeyLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF10A072199F20000000001 /* KeyLayout.swift */; };
+		EAF10A362199F20000000001 /* ClickShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF10A352199F20000000001 /* ClickShortcut.swift */; };
 		EAF10A232199F20000000001 /* ClickManagerWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF10A132199F20000000001 /* ClickManagerWindow.swift */; };
 		EAF10A222199F20000000001 /* ClickEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF10A122199F20000000001 /* ClickEditor.swift */; };
 		EAF10A212199F20000000001 /* ClickMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF10A112199F20000000001 /* ClickMenu.swift */; };
@@ -30,6 +31,7 @@
 		EAF10A032199F20000000001 /* Permissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Permissions.swift; sourceTree = "<group>"; };
 		EAF10A052199F20000000001 /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 		EAF10A072199F20000000001 /* KeyLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyLayout.swift; sourceTree = "<group>"; };
+		EAF10A352199F20000000001 /* ClickShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickShortcut.swift; sourceTree = "<group>"; };
 		EAF10A132199F20000000001 /* ClickManagerWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickManagerWindow.swift; sourceTree = "<group>"; };
 		EAF10A122199F20000000001 /* ClickEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickEditor.swift; sourceTree = "<group>"; };
 		EAF10A112199F20000000001 /* ClickMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClickMenu.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				EAF10A032199F20000000001 /* Permissions.swift */,
 				EAF10A052199F20000000001 /* LoginItem.swift */,
 				EAF10A072199F20000000001 /* KeyLayout.swift */,
+				EAF10A352199F20000000001 /* ClickShortcut.swift */,
 				EAF10A132199F20000000001 /* ClickManagerWindow.swift */,
 				EAF10A122199F20000000001 /* ClickEditor.swift */,
 				EAF10A112199F20000000001 /* ClickMenu.swift */,
@@ -183,6 +186,7 @@
 				EAF10A042199F20000000001 /* Permissions.swift in Sources */,
 				EAF10A062199F20000000001 /* LoginItem.swift in Sources */,
 				EAF10A082199F20000000001 /* KeyLayout.swift in Sources */,
+				EAF10A362199F20000000001 /* ClickShortcut.swift in Sources */,
 				EAF10A232199F20000000001 /* ClickManagerWindow.swift in Sources */,
 				EAF10A222199F20000000001 /* ClickEditor.swift in Sources */,
 				EAF10A212199F20000000001 /* ClickMenu.swift in Sources */,

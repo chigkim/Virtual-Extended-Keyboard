@@ -475,6 +475,7 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 	}
 
 	func windowWillClose(_ notification: Notification) {
+		form.stopRecording()
 		previousApp?.activate(options: [])
 		previousApp = nil
 	}

@@ -69,12 +69,24 @@ final class MouseCommands {
 	private var dialogOpen = false
 	/// Apple events to VoiceOver wait for its reply, so they are sent off the main thread, one at a time to keep speech in order.
 	private let speechQueue = DispatchQueue(label: "com.chikim.Virtual-Extended-Keyboard.speech")
+	/// Set while a click editor waits for a shortcut. Gets the next key down, which no app or command sees, or nil when this app is no longer active.
+	var shortcutRecorder: (((keyCode: Int64, flags: CGEventFlags)?) -> Void)?
 
 	/// Returns true when the event belongs to a mouse command and must not reach apps.
 	func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
 		let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
 		if type == .keyUp {
 			return swallowedKeys.remove(keyCode) != nil
+		}
+		if type == .keyDown, let recorder = shortcutRecorder, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+			shortcutRecorder = nil
+			if NSApp.isActive {
+				swallowedKeys.insert(keyCode)
+				let flags = event.flags
+				RunLoop.main.perform(inModes: [.common, .modalPanel]) { recorder((keyCode, flags)) }
+				return true
+			}
+			RunLoop.main.perform(inModes: [.common, .modalPanel]) { recorder(nil) }
 		}
 		guard type == .keyDown, let command = command(for: keyCode, flags: event.flags) else {
 			return false
@@ -98,8 +110,10 @@ final class MouseCommands {
 		let modifiers = flags.intersection(MouseCommands.modifierMask)
 		// Arrow keys always carry the fn flag. Other keys with fn belong to the numpad and function key mapping.
 		let isArrow = (Key.left...Key.up).contains(keyCode)
+		// Function keys carry fn too, and saved click shortcuts can use them.
+		let shortcut = isEnabled && !dialogOpen ? ClickShortcut(keyCode: keyCode, flags: flags) : nil
 		if flags.contains(.maskSecondaryFn) && !isArrow {
-			return nil
+			return shortcut.flatMap(shortcutCommand)
 		}
 		if keyCode == Key.escape && modifiers == .maskControl {
 			return { self.toggle() }
@@ -110,17 +124,32 @@ final class MouseCommands {
 		if keyCode == Key.grave, let name = MouseCommands.clickNames[modifiers.rawValue] {
 			return { self.click(name, modifiers: modifiers) }
 		}
-		guard modifiers == MouseCommands.commandOptionShift else {
-			return nil
+		if modifiers == MouseCommands.commandOptionShift {
+			switch keyCode {
+			case Key.m: return { self.showCommandMenu() }
+			case Key.c: return { self.showClickMenu() }
+			case Key.left: return { self.nudge(dx: -MouseCommands.nudge, dy: 0, "Left") }
+			case Key.right: return { self.nudge(dx: MouseCommands.nudge, dy: 0, "Right") }
+			case Key.up: return { self.nudge(dx: 0, dy: -MouseCommands.nudge, "Up") }
+			case Key.down: return { self.nudge(dx: 0, dy: MouseCommands.nudge, "Down") }
+			default: break
+			}
 		}
-		switch keyCode {
-		case Key.m: return { self.showCommandMenu() }
-		case Key.c: return { self.showClickMenu() }
-		case Key.left: return { self.nudge(dx: -MouseCommands.nudge, dy: 0, "Left") }
-		case Key.right: return { self.nudge(dx: MouseCommands.nudge, dy: 0, "Right") }
-		case Key.up: return { self.nudge(dx: 0, dy: -MouseCommands.nudge, "Up") }
-		case Key.down: return { self.nudge(dx: 0, dy: MouseCommands.nudge, "Down") }
-		default: return nil
+		return shortcut.flatMap(shortcutCommand)
+	}
+
+	/// Runs the saved click with `shortcut` for the front app and window. When no click with it matches them, the key goes on to the app as usual.
+	private func shortcutCommand(_ shortcut: ClickShortcut) -> (() -> Void)? {
+		guard ClickStore.shortcuts.contains(shortcut), let app = NSWorkspace.shared.frontmostApplication else { return nil }
+		let appName = app.localizedName ?? ""
+		var window: FrontWindow?
+		guard let click = ClickStore.click(for: shortcut, appName: appName, windowTitle: {
+			window = self.frontWindow()
+			return window?.title
+		}) else { return nil }
+		return {
+			// The window is looked up again only if the check did not need it.
+			self.run(click, appName: appName, window: window ?? self.frontWindow())
 		}
 	}
 
