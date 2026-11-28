@@ -3,6 +3,51 @@
     <channel>
         <title>Virtual Extended Keyboard Mouse</title>
         <item>
+            <title>1.0.0-beta.2</title>
+            <pubDate>Fri, 27 Nov 2026 21:48:48 -0500</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>1.0.0-beta.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description>&lt;h2 id="virtual-extended-keyboard-mouse-100-beta2"&gt;Virtual Extended Keyboard Mouse 1.0.0-beta.2&lt;/h2&gt;
+&lt;p&gt;Virtual Extended Keyboard is now Virtual Extended Keyboard Mouse. It can click, move the mouse, and save clicks using keyboard.&lt;/p&gt;
+&lt;h3 id="changes"&gt;Changes&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;It requires macOS 12 or later.&lt;/li&gt;
+&lt;li&gt;It's a universal app for Apple silicon and Intel Macs.&lt;/li&gt;
+&lt;li&gt;It picks the mapping automatically depending on whether your Mac has touch bar. On Mac without touch bar, fn+1 to fn+0 type numpad numbers.&lt;/li&gt;
+&lt;li&gt;It updates itself. Choose Updates in menu extra to check for updates.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id="menu-extra"&gt;Menu Extra&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Enable Keyboard: Turns the numpad and function key mapping on and off.&lt;/li&gt;
+&lt;li&gt;Enable Mouse: Turns the mouse commands on and off.&lt;/li&gt;
+&lt;li&gt;Launch on Login: Runs the app when you log in. When you run it from your Applications folder for the first time, it turns on Launch on Login.&lt;/li&gt;
+&lt;li&gt;Manage Clicks…: Opens a window where you can edit, delete, export, and import saved clicks.&lt;/li&gt;
+&lt;li&gt;Permissions: Shows whether the app has accessibility permission and permission to control VoiceOver. You can also reset all permissions here.&lt;/li&gt;
+&lt;li&gt;Updates: Check for updates, choose whether to check for and install updates automatically, and choose whether to download beta releases.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id="mouse-commands"&gt;Mouse Commands&lt;/h3&gt;
+&lt;p&gt;Press control+escape or choose Enable Mouse in menu extra to turn on mouse commands.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Modifiers+`: Click at the mouse pointer while holding the modifiers, such as shift+` for shift-click.&lt;/li&gt;
+&lt;li&gt;Command+option+shift+arrows: Move the mouse pointer 10 points.&lt;/li&gt;
+&lt;li&gt;Command+option+shift+m: Show the mouse menu to copy coordinates, move the mouse, and zoom the front window.&lt;/li&gt;
+&lt;li&gt;Command+option+shift+c: Show the saved clicks menu.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id="saved-clicks"&gt;Saved Clicks&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Put the mouse pointer where you want to click, press command+option+shift+c, and choose New Click….&lt;/li&gt;
+&lt;li&gt;A saved click works in a specific application and window, in any window of an application, or anywhere.&lt;/li&gt;
+&lt;li&gt;It won't click if the front application or window doesn't match the saved click.&lt;/li&gt;
+&lt;li&gt;After you run a saved click, the menu lets you update it to where the mouse pointer is.&lt;/li&gt;
+&lt;li&gt;New in beta.2: You can assign a shortcut to a saved click. The shortcut runs the click only when the front application and window match, and VoiceOver speaks the click's name.&lt;/li&gt;
+&lt;li&gt;New in beta.2: The saved clicks menu shows each click's shortcut.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Please see the readme for details.&lt;/p&gt;</description>
+            <enclosure url="https://github.com/chigkim/Virtual-Extended-Keyboard/releases/download/v1.0.0-beta.2/Virtual-Extended-Keyboard-Mouse_v1.0.0-beta.2.zip" length="1938211" type="application/octet-stream" sparkle:edSignature="EC9IxxJTLhQTz0PJQf4Gu9fAcmFt8wCsJVD6wNyxO1WNXTiK0ljQ2ySxivuiEW2SRQvSey72aVui5tb0qG7HCg==" />
+            <sparkle:channel>beta</sparkle:channel>
+        </item>
+        <item>
             <title>1.0.0-beta.1</title>
             <pubDate>Fri, 27 Nov 2026 20:55:52 -0500</pubDate>
             <sparkle:version>3</sparkle:version>
