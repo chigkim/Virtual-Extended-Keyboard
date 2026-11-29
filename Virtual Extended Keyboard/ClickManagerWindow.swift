@@ -3,13 +3,13 @@
 //  Virtual Extended Keyboard
 //
 //  The Manage Clicks window: a tree of every saved click on the left, and an editor for the selected click on the right that saves each change as it is made.
-//  The toolbar deletes and exports the selected click or group, and imports clicks from a file.
+//  The toolbar deletes and exports the selected click or group, imports clicks from a file, and searches the tree.
 //
 
 import Cocoa
 import UniformTypeIdentifiers
 
-final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSToolbarDelegate, NSToolbarItemValidation {
+final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSToolbarDelegate, NSToolbarItemValidation, NSSearchFieldDelegate {
 	static let shared = ClickManagerWindow()
 
 	/// A row of the tree: a group, or a saved click.
@@ -46,10 +46,18 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 	private lazy var window: NSWindow = makeWindow()
 	/// The app in front when the window opened. It comes back to front when the window closes.
 	private var previousApp: NSRunningApplication?
+	private let searchItem = NSSearchToolbarItem(itemIdentifier: NSToolbarItem.Identifier("search"))
 
 	private override init() {
 		super.init()
 		form.onChange = { [weak self] in self?.formChanged() }
+		let field = searchItem.searchField
+		field.placeholderString = "Search Clicks"
+		field.setAccessibilityLabel("Search clicks")
+		field.target = self
+		field.action = #selector(searchChanged)
+		field.delegate = self
+		searchItem.label = "Search"
 		NotificationCenter.default.addObserver(self, selector: #selector(reload), name: ClickStore.didChange, object: nil)
 	}
 
@@ -57,7 +65,16 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 		if !window.isVisible {
 			let front = NSWorkspace.shared.frontmostApplication
 			previousApp = front == NSRunningApplication.current ? nil : front
+			// Opens with every group collapsed, so the list starts short, except the groups that hold the click selected last time. Without one, the first group is selected.
+			func groupKeys(_ nodes: [Node]) -> [String] {
+				return nodes.filter { !$0.children.isEmpty }.flatMap { [$0.key] + groupKeys($0.children) }
+			}
+			collapsedKeys = Set(groupKeys(buildTree(ClickStore.clicks)))
+			searchItem.searchField.stringValue = ""
 			reload()
+			if outline.selectedRow < 0 && outline.numberOfRows > 0 {
+				outline.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+			}
 			showEditor(for: selectedNode?.click)
 		}
 		NSApp.activate(ignoringOtherApps: true)
@@ -90,8 +107,7 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 		let scroll = NSScrollView()
 		scroll.documentView = outline
 		scroll.hasVerticalScroller = true
-		let newButton = NSButton(title: "New Click", target: self, action: #selector(newClick))
-		let left = NSStackView(views: [scroll, newButton])
+		let left = NSStackView(views: [scroll])
 		left.orientation = .vertical
 		left.alignment = .leading
 		left.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 6)
@@ -121,18 +137,27 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 		return window
 	}
 
-	/// Escape and Command+W close the window. The app has no menu bar to provide them.
+	/// Escape and Command+W close the window, and Command+F moves to the search field. The app has no menu bar to provide them.
 	private final class ManagerPanel: NSWindow {
 		override func cancelOperation(_ sender: Any?) {
 			performClose(sender)
 		}
 
 		override func performKeyEquivalent(with event: NSEvent) -> Bool {
-			if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command && event.charactersIgnoringModifiers == "w" {
+			// Caps Lock adds a flag and uppercases the characters, so both are ignored.
+			guard event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command else {
+				return super.performKeyEquivalent(with: event)
+			}
+			switch event.charactersIgnoringModifiers?.lowercased() {
+			case "w":
 				performClose(nil)
 				return true
+			case "f":
+				makeFirstResponder(ClickManagerWindow.shared.searchItem.searchField)
+				return true
+			default:
+				return super.performKeyEquivalent(with: event)
 			}
-			return super.performKeyEquivalent(with: event)
 		}
 	}
 
@@ -159,12 +184,12 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 		}
 		func windowNodes(_ clicks: [SavedClick], parentKey: String) -> [Node] {
 			var nodes = [Node]()
-			for group in groups(clicks.filter { !$0.window.isEmpty }, by: { $0.window }) {
+			for group in groups(clicks.filter { $0.isForWindow }, by: { $0.windowDescription }) {
 				let node = Node(group.title, key: "\(parentKey)/window:\(group.title.lowercased())")
 				node.children = group.clicks.map(leaf)
 				nodes.append(node)
 			}
-			let anyWindow = clicks.filter { $0.window.isEmpty }
+			let anyWindow = clicks.filter { !$0.isForWindow }
 			if !anyWindow.isEmpty {
 				let node = Node("Any Window", key: "\(parentKey)/anywindow")
 				node.children = anyWindow.map(leaf)
@@ -173,13 +198,13 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 			return nodes
 		}
 		var roots = [Node]()
-		let global = clicks.filter { $0.app.isEmpty && $0.window.isEmpty }
+		let global = clicks.filter { $0.app.isEmpty && !$0.isForWindow }
 		if !global.isEmpty {
 			let node = Node("Global", key: "global")
 			node.children = global.map(leaf)
 			roots.append(node)
 		}
-		let anyApp = clicks.filter { $0.app.isEmpty && !$0.window.isEmpty }
+		let anyApp = clicks.filter { $0.app.isEmpty && $0.isForWindow }
 		if !anyApp.isEmpty {
 			let node = Node("Any App", key: "anyapp")
 			node.children = windowNodes(anyApp, parentKey: "anyapp")
@@ -194,23 +219,63 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 		return roots
 	}
 
-	/// Rebuilds the tree from the store. Keeps groups collapsed that the user collapsed, and keeps the selected click selected.
+	// MARK: Search
+
+	private var searchText: String {
+		return searchItem.searchField.stringValue.trimmingCharacters(in: .whitespaces)
+	}
+
+	/// A click matches if its name contains the search, ignoring case.
+	private func matchesSearch(_ click: SavedClick) -> Bool {
+		let query = searchText
+		return query.isEmpty || click.name.localizedCaseInsensitiveContains(query)
+	}
+
+	/// Shows only matching clicks, with their groups expanded. If the selected click no longer shows, the first match is selected.
+	@objc private func searchChanged() {
+		reload()
+		if !searchText.isEmpty && selectedNode == nil, let first = firstClick(in: roots) {
+			select(first)
+		}
+	}
+
+	private func firstClick(in nodes: [Node]) -> Node? {
+		for node in nodes {
+			if node.click != nil {
+				return node
+			}
+			if let found = firstClick(in: node.children) {
+				return found
+			}
+		}
+		return nil
+	}
+
+	/// Down Arrow and Return move from the search field to the list.
+	func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+		guard control === searchItem.searchField, commandSelector == #selector(NSResponder.moveDown(_:)) || commandSelector == #selector(NSResponder.insertNewline(_:)) else { return false }
+		window.makeFirstResponder(outline)
+		return true
+	}
+
+	/// Rebuilds the tree from the store, showing only clicks that match the search. Keeps groups collapsed that the user collapsed, except while searching, and keeps the selected click selected.
 	@objc private func reload() {
 		let selectedKey = selectedNode?.key ?? editing.map { "click:\($0.id)" }
 		reloading = true
 		defer { reloading = false }
-		roots = buildTree(ClickStore.clicks)
+		roots = buildTree(ClickStore.clicks.filter(matchesSearch))
 		outline.reloadData()
+		let searching = !searchText.isEmpty
 		func expand(_ nodes: [Node]) {
 			for node in nodes where !node.children.isEmpty {
-				if !collapsedKeys.contains(node.key) {
+				if searching || !collapsedKeys.contains(node.key) {
 					outline.expandItem(node)
 				}
 				expand(node.children)
 			}
 		}
 		expand(roots)
-		// A change made elsewhere, such as Update to Pointer in the click menu, must show in the editor, or the editor's next save would undo it.
+		// A change made elsewhere, such as Relocate to Pointer in the click menu, must show in the editor, or the editor's next save would undo it.
 		if let editing = editing, let stored = ClickStore.clicks.first(where: { $0.id == editing.id }), stored != editing {
 			showEditor(for: stored)
 		}
@@ -285,13 +350,13 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 	}
 
 	func outlineViewItemDidCollapse(_ notification: Notification) {
-		if !reloading, let node = notification.userInfo?["NSObject"] as? Node {
+		if !reloading, searchText.isEmpty, let node = notification.userInfo?["NSObject"] as? Node {
 			collapsedKeys.insert(node.key)
 		}
 	}
 
 	func outlineViewItemDidExpand(_ notification: Notification) {
-		if let node = notification.userInfo?["NSObject"] as? Node {
+		if searchText.isEmpty, let node = notification.userInfo?["NSObject"] as? Node {
 			collapsedKeys.remove(node.key)
 		}
 	}
@@ -325,26 +390,17 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 		ClickStore.save(click)
 	}
 
-	@objc private func newClick() {
-		var click = SavedClick()
-		click.name = "New Click"
-		ClickStore.save(click)
-		if let node = find("click:\(click.id)", in: roots) {
-			select(node)
-		}
-		window.makeFirstResponder(form.name)
-	}
-
 	// MARK: Toolbar
 
 	private static let toolbarItems: [(id: NSToolbarItem.Identifier, label: String, symbol: String, action: Selector)] = [
 		(NSToolbarItem.Identifier("delete"), "Delete", "trash", #selector(deleteClicks)),
 		(NSToolbarItem.Identifier("export"), "Export", "square.and.arrow.up", #selector(exportClicks)),
 		(NSToolbarItem.Identifier("import"), "Import", "square.and.arrow.down", #selector(importClicks)),
+		(NSToolbarItem.Identifier("lastPerformed"), "Select Last Performed", "clock.arrow.circlepath", #selector(selectLastPerformed)),
 	]
 
 	func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-		return ClickManagerWindow.toolbarItems.map { $0.id }
+		return ClickManagerWindow.toolbarItems.map { $0.id } + [.flexibleSpace, searchItem.itemIdentifier]
 	}
 
 	func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -352,6 +408,9 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 	}
 
 	func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+		if itemIdentifier == searchItem.itemIdentifier {
+			return searchItem
+		}
 		guard let spec = ClickManagerWindow.toolbarItems.first(where: { $0.id == itemIdentifier }) else { return nil }
 		let item = NSToolbarItem(itemIdentifier: itemIdentifier)
 		item.label = spec.label
@@ -362,9 +421,40 @@ final class ClickManagerWindow: NSObject, NSWindowDelegate, NSOutlineViewDataSou
 		return item
 	}
 
-	/// Delete and Export need a selected click or group.
+	/// Delete and Export need a selected click or group. Select Last Performed needs a saved click performed since the app started.
 	func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
-		return item.action == #selector(importClicks) || selectedNode != nil
+		switch item.action {
+		case #selector(importClicks):
+			return true
+		case #selector(selectLastPerformed):
+			return lastPerformedID != nil
+		default:
+			return selectedNode != nil
+		}
+	}
+
+	/// The click performed last, if it is still saved.
+	private var lastPerformedID: UUID? {
+		guard let id = MouseCommands.shared.lastClickID, ClickStore.clicks.contains(where: { $0.id == id }) else { return nil }
+		return id
+	}
+
+	/// Expands the groups that hold the click performed last, and selects it. Clears the search if the search hides it.
+	@objc private func selectLastPerformed() {
+		guard let id = lastPerformedID else {
+			MouseCommands.shared.say("No click has been performed yet.")
+			return
+		}
+		if find("click:\(id)", in: roots) == nil {
+			searchItem.searchField.stringValue = ""
+			reload()
+		}
+		guard let node = find("click:\(id)", in: roots) else {
+			MouseCommands.shared.say("No click has been performed yet.")
+			return
+		}
+		select(node)
+		window.makeFirstResponder(outline)
 	}
 
 	/// "the click Here Click", or "the 3 clicks in Safari".

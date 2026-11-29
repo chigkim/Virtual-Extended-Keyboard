@@ -20,7 +20,7 @@ Here is the direct link to download [Virtual Extended Keyboard Mouse v1.0.0-beta
 * Enable Keyboard: Turns the numpad and function key mapping on and off. It's on by default.
 * Enable Mouse: Turns the mouse commands on and off. It's off by default.
 * Launch on Login: Runs the app when you log in.
-* Manage Clicks…: Opens a window where you can edit, delete, export, and import saved clicks.
+* Manage Clicks…: Opens a window where you can edit, delete, export, and import saved clicks. Select Last Performed selects the saved click you performed last. Search, or command+f, shows only clicks whose name contains what you type. Down arrow or return moves to the list.
 * Permissions: Shows whether the app has accessibility permission and permission to control VoiceOver. You can also reset all permissions here.
 * Updates: Check for updates, choose whether to check for and install updates automatically, and choose whether to download beta releases.
 * Quit
@@ -74,12 +74,13 @@ Press control+escape or choose Enable Mouse in menu extra to turn on mouse comma
 * Put the mouse pointer where you want to click, press command+option+shift+c, and choose New Click…. The application, window, and coordinates are filled in from the front window and the mouse pointer. Give it a name and press Save.
 * If you leave application or window empty, the click works in any application or any window.
 * Application and window match if their names contain what you typed, ignoring case.
+* Window contains text tells apart windows with the same name. It matches text the window shows to VoiceOver, such as labels, buttons, and values.
 * Coordinates are from the top left of the window. Check Use screen coordinates to use the top left of the screen instead.
 * In New Click, checking or unchecking Use screen coordinates fills in the coordinates for the same spot.
 * Check command, option, control, or shift to click while holding those modifiers.
 * Press command+option+shift+c to show the saved clicks menu.
 * The app won't click if the front application or window doesn't match the saved click.
-* After you run a saved click, the menu also shows Update (name) to Pointer…. It moves that saved click to where the mouse pointer is.
+* After you perform a saved click, the menu also shows Relocate (name) to Pointer…. It moves that saved click to where the mouse pointer is.
 
 ### Shortcuts
 * In New Click or Manage Clicks, choose Record Shortcut and press the keys. Escape cancels. Clear Shortcut removes the shortcut.

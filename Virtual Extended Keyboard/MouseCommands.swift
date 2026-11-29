@@ -64,7 +64,7 @@ final class MouseCommands {
 	}
 
 	private var swallowedKeys = Set<Int64>()
-	/// The saved click that ran last, for Update to Pointer in the click menu. Forgotten when the app quits.
+	/// The saved click performed last, for Relocate to Pointer in the click menu and Select Last Performed in Manage Clicks. Forgotten when the app quits.
 	var lastClickID: UUID?
 	private var dialogOpen = false
 	/// Apple events to VoiceOver wait for its reply, so they are sent off the main thread, one at a time to keep speech in order.
@@ -143,9 +143,9 @@ final class MouseCommands {
 		guard ClickStore.shortcuts.contains(shortcut), let app = NSWorkspace.shared.frontmostApplication else { return nil }
 		let appName = app.localizedName ?? ""
 		var window: FrontWindow?
-		guard let click = ClickStore.click(for: shortcut, appName: appName, windowTitle: {
+		guard let click = ClickStore.click(for: shortcut, appName: appName, window: {
 			window = self.frontWindow()
-			return window?.title
+			return window
 		}) else { return nil }
 		return {
 			// The window is looked up again only if the check did not need it.
@@ -352,11 +352,47 @@ final class MouseCommands {
 
 	// MARK: Front window
 
-	struct FrontWindow {
+	final class FrontWindow: ClickWindow {
 		let element: AXUIElement
 		/// In global coordinates with the origin at the top left of the primary screen, as mouse events use.
 		let frame: CGRect
 		let title: String
+		/// Read on first use, then kept, so the click menu and its shortcuts search the window once.
+		private(set) lazy var texts: [String] = FrontWindow.readTexts(of: element)
+
+		init(element: AXUIElement, frame: CGRect, title: String) {
+			self.element = element
+			self.frame = frame
+			self.title = title
+		}
+
+		/// Gives up on a window larger or slower than this; its remaining text is not searched. A Surge XT window in Logic has about 430 elements and takes about 40 ms.
+		static let textSearchLimit = (elements: 5000, seconds: 0.3)
+
+		/// The title, description and value of every element in the window, nearest first. Searches breadth first, so the window's own labels are read before a time-out.
+		private static func readTexts(of window: AXUIElement) -> [String] {
+			let deadline = Date().addingTimeInterval(textSearchLimit.seconds)
+			var texts = [String]()
+			var queue = [window]
+			var index = 0
+			while index < queue.count && index < textSearchLimit.elements && Date() < deadline {
+				let element = queue[index]
+				index += 1
+				// Runs on the main thread with the event tap, so one unresponsive element must not hold it long.
+				AXUIElementSetMessagingTimeout(element, 0.1)
+				for name in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] {
+					var value: CFTypeRef?
+					if AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success, let text = value as? String, !text.isEmpty {
+						texts.append(text)
+					}
+				}
+				var children: CFTypeRef?
+				if AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success, let children = children as? [AXUIElement] {
+					queue.append(contentsOf: children)
+				}
+			}
+			return texts
+		}
 	}
 
 	/// The front app's focused window, or its first window. Speaks when there is none.

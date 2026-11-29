@@ -14,6 +14,8 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 	private let appIsRegex = NSButton(checkboxWithTitle: "Application is a regular expression", target: nil, action: nil)
 	private let window = ClickForm.field("Window name contains")
 	private let windowIsRegex = NSButton(checkboxWithTitle: "Window is a regular expression", target: nil, action: nil)
+	private let windowText = ClickForm.field("Window contains text")
+	private let windowTextIsRegex = NSButton(checkboxWithTitle: "Window text is a regular expression", target: nil, action: nil)
 	private let usesScreenCoordinates = NSButton(checkboxWithTitle: "Use screen coordinates", target: nil, action: nil)
 	private let x = ClickForm.field("X")
 	private let y = ClickForm.field("Y")
@@ -21,7 +23,7 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 	private let option = NSButton(checkboxWithTitle: "Option", target: nil, action: nil)
 	private let control = NSButton(checkboxWithTitle: "Control", target: nil, action: nil)
 	private let shift = NSButton(checkboxWithTitle: "Shift", target: nil, action: nil)
-	private var checkboxes: [NSButton] { return [appIsRegex, windowIsRegex, usesScreenCoordinates, command, option, control, shift] }
+	private var checkboxes: [NSButton] { return [appIsRegex, windowIsRegex, windowTextIsRegex, usesScreenCoordinates, command, option, control, shift] }
 	private let shortcutName = NSTextField(labelWithString: "None")
 	private let recordButton = NSButton(title: "Record Shortcut", target: nil, action: nil)
 	private let clearButton = NSButton(title: "Clear Shortcut", target: nil, action: nil)
@@ -39,7 +41,7 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 
 	override init() {
 		super.init()
-		for field in [name, app, window, x, y] {
+		for field in [name, app, window, windowText, x, y] {
 			field.delegate = self
 		}
 		for checkbox in checkboxes {
@@ -76,6 +78,8 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 			[empty(), appIsRegex],
 			[ClickForm.label("Window name contains:"), window],
 			[empty(), windowIsRegex],
+			[ClickForm.label("Window contains text:"), windowText],
+			[empty(), windowTextIsRegex],
 			[empty(), usesScreenCoordinates],
 			[ClickForm.label("X:"), x],
 			[ClickForm.label("Y:"), y],
@@ -94,6 +98,8 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 		appIsRegex.state = click.appIsRegex ? .on : .off
 		window.stringValue = click.window
 		windowIsRegex.state = click.windowIsRegex ? .on : .off
+		windowText.stringValue = click.windowText
+		windowTextIsRegex.state = click.windowTextIsRegex ? .on : .off
 		usesScreenCoordinates.state = click.usesScreenCoordinates ? .on : .off
 		x.stringValue = String(click.x)
 		y.stringValue = String(click.y)
@@ -115,6 +121,8 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 		click.appIsRegex = appIsRegex.state == .on
 		click.window = trim(window)
 		click.windowIsRegex = windowIsRegex.state == .on
+		click.windowText = trim(windowText)
+		click.windowTextIsRegex = windowTextIsRegex.state == .on
 		click.usesScreenCoordinates = usesScreenCoordinates.state == .on
 		click.command = command.state == .on
 		click.option = option.state == .on
@@ -129,6 +137,9 @@ final class ClickForm: NSObject, NSTextFieldDelegate {
 		}
 		if click.windowIsRegex && (try? NSRegularExpression(pattern: click.window)) == nil {
 			return "Window is not a valid regular expression."
+		}
+		if click.windowTextIsRegex && (try? NSRegularExpression(pattern: click.windowText)) == nil {
+			return "Window text is not a valid regular expression."
 		}
 		guard let x = Int(trim(x)), let y = Int(trim(y)) else {
 			return "X and Y must be whole numbers."
@@ -226,7 +237,7 @@ enum ClickEditor {
 		while true {
 			let alert = NSAlert()
 			alert.messageText = problem ?? title
-			alert.informativeText = "Leave Application and Window blank for a click that works everywhere. X and Y start where the pointer is, in points from the top left of the window, or of the main screen with screen coordinates. Checking or unchecking Use screen coordinates fills them in for the same spot."
+			alert.informativeText = "Leave Application and Window blank for a click that works everywhere. Use Window contains text to tell apart windows with the same name. X and Y start where the pointer is, in points from the top left of the window, or of the main screen with screen coordinates. Checking or unchecking Use screen coordinates fills them in for the same spot."
 			alert.addButton(withTitle: "Save")
 			alert.addButton(withTitle: "Cancel")
 			alert.accessoryView = form.view

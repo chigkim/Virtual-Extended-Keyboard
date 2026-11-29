@@ -7,6 +7,13 @@
 
 import Cocoa
 
+/// What a saved click checks about the front window.
+protocol ClickWindow: AnyObject {
+	var title: String { get }
+	/// The text of the window's elements, such as labels, buttons and field values. Read only when a click needs it, because it takes many Accessibility calls.
+	var texts: [String] { get }
+}
+
 /// A click the user saved: where to click, with which modifiers, and in which app and window.
 struct SavedClick: Codable, Equatable {
 	var id = UUID()
@@ -17,6 +24,9 @@ struct SavedClick: Codable, Equatable {
 	/// Blank matches any window. Otherwise the front window's title must contain it, or match it as a regular expression.
 	var window = ""
 	var windowIsRegex = false
+	/// Blank matches any window. Otherwise one of the texts in the front window must contain it, or match it as a regular expression. Tells apart windows with the same title, such as two plug-ins on one track.
+	var windowText = ""
+	var windowTextIsRegex = false
 	/// Points from the top left of the main screen. Otherwise points from the top left of the front window.
 	var usesScreenCoordinates = false
 	var x = 0
@@ -47,15 +57,29 @@ struct SavedClick: Codable, Equatable {
 		return SavedClick.matches(app, isRegex: appIsRegex, appName)
 	}
 
-	/// A click for a particular window never matches when there is no front window.
-	func matchesWindow(_ title: String?) -> Bool {
-		guard let title = title else { return window.isEmpty }
-		return SavedClick.matches(window, isRegex: windowIsRegex, title)
+	/// True when the click checks the window's title or text, rather than working in any window.
+	var isForWindow: Bool {
+		return !window.isEmpty || !windowText.isEmpty
+	}
+
+	/// A click for a particular window never matches when there is no front window. The window's text is read only when the title matches.
+	func matchesWindow(_ frontWindow: ClickWindow?) -> Bool {
+		guard let frontWindow = frontWindow else { return !isForWindow }
+		guard SavedClick.matches(window, isRegex: windowIsRegex, frontWindow.title) else { return false }
+		return windowText.isEmpty || frontWindow.texts.contains { SavedClick.matches(windowText, isRegex: windowTextIsRegex, $0) }
+	}
+
+	/// "Inst 1", "Inst 1 with Compressor", or "Window with Compressor". Blank for a click that works in any window.
+	var windowDescription: String {
+		if windowText.isEmpty {
+			return window
+		}
+		return "\(window.isEmpty ? "Window" : window) with \(windowText)"
 	}
 
 	/// Two clicks with the same name for the same app and window would be indistinguishable in the menu.
 	func hasSameNameAndPlace(as other: SavedClick) -> Bool {
-		return [name, app, window].map { $0.lowercased() } == [other.name, other.app, other.window].map { $0.lowercased() }
+		return [name, app, window, windowText].map { $0.lowercased() } == [other.name, other.app, other.window, other.windowText].map { $0.lowercased() }
 	}
 
 	/// Case-insensitive, both as plain text and as a regular expression, which only has to match part of the text. A blank pattern matches anything.
@@ -68,6 +92,29 @@ struct SavedClick: Codable, Equatable {
 			return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
 		}
 		return text.range(of: pattern, options: .caseInsensitive) != nil
+	}
+}
+
+extension SavedClick {
+	/// Clicks saved or exported by earlier versions lack the fields added since, which then keep their defaults.
+	init(from decoder: Decoder) throws {
+		let c = try decoder.container(keyedBy: CodingKeys.self)
+		id = try c.decode(UUID.self, forKey: .id)
+		name = try c.decode(String.self, forKey: .name)
+		app = try c.decode(String.self, forKey: .app)
+		appIsRegex = try c.decode(Bool.self, forKey: .appIsRegex)
+		window = try c.decode(String.self, forKey: .window)
+		windowIsRegex = try c.decode(Bool.self, forKey: .windowIsRegex)
+		windowText = try c.decodeIfPresent(String.self, forKey: .windowText) ?? ""
+		windowTextIsRegex = try c.decodeIfPresent(Bool.self, forKey: .windowTextIsRegex) ?? false
+		usesScreenCoordinates = try c.decode(Bool.self, forKey: .usesScreenCoordinates)
+		x = try c.decode(Int.self, forKey: .x)
+		y = try c.decode(Int.self, forKey: .y)
+		command = try c.decode(Bool.self, forKey: .command)
+		option = try c.decode(Bool.self, forKey: .option)
+		control = try c.decode(Bool.self, forKey: .control)
+		shift = try c.decode(Bool.self, forKey: .shift)
+		shortcut = try c.decodeIfPresent(ClickShortcut.self, forKey: .shortcut)
 	}
 }
 
@@ -126,27 +173,27 @@ enum ClickStore {
 		NotificationCenter.default.post(name: didChange, object: nil)
 	}
 
-	/// The clicks that can run in front of `appName` and `windowTitle`, as the click menu lists them.
+	/// The clicks that can run in front of `appName` and `window`, as the click menu lists them.
 	/// `here`: clicks for a window that matches, whether they name the app or not. `anyWindow`: clicks for this app with no window. `global`: clicks with neither.
-	static func groups(appName: String, windowTitle: String?) -> (here: [SavedClick], anyWindow: [SavedClick], global: [SavedClick]) {
+	static func groups(appName: String, window: ClickWindow?) -> (here: [SavedClick], anyWindow: [SavedClick], global: [SavedClick]) {
 		let all = clicks
-		let here = all.filter { !$0.window.isEmpty && $0.matchesApp(appName) && $0.matchesWindow(windowTitle) }
-		let anyWindow = all.filter { !$0.app.isEmpty && $0.window.isEmpty && $0.matchesApp(appName) }
-		let global = all.filter { $0.app.isEmpty && $0.window.isEmpty }
+		let here = all.filter { $0.isForWindow && $0.matchesApp(appName) && $0.matchesWindow(window) }
+		let anyWindow = all.filter { !$0.app.isEmpty && !$0.isForWindow && $0.matchesApp(appName) }
+		let global = all.filter { $0.app.isEmpty && !$0.isForWindow }
 		return (here, anyWindow, global)
 	}
 
 	/// The click `shortcut` runs in front of `appName` and its window, picked in the click menu's order: a click for the window, then for any window of the app, then a global click.
-	/// `windowTitle` is only asked for when a click for a particular window has the shortcut, because it needs Accessibility calls to the front app.
-	static func click(for shortcut: ClickShortcut, appName: String, windowTitle: () -> String?, in clicks: [SavedClick] = ClickStore.clicks) -> SavedClick? {
+	/// `window` is only asked for when a click for a particular window has the shortcut, because it needs Accessibility calls to the front app.
+	static func click(for shortcut: ClickShortcut, appName: String, window: () -> ClickWindow?, in clicks: [SavedClick] = ClickStore.clicks) -> SavedClick? {
 		let candidates = clicks.filter { $0.shortcut == shortcut && $0.matchesApp(appName) }
-		let forWindow = candidates.filter { !$0.window.isEmpty }
+		let forWindow = candidates.filter { $0.isForWindow }
 		if !forWindow.isEmpty {
-			let title = windowTitle()
-			if let click = forWindow.first(where: { $0.matchesWindow(title) }) {
+			let frontWindow = window()
+			if let click = forWindow.first(where: { $0.matchesWindow(frontWindow) }) {
 				return click
 			}
 		}
-		return candidates.first { !$0.app.isEmpty && $0.window.isEmpty } ?? candidates.first { $0.app.isEmpty && $0.window.isEmpty }
+		return candidates.first { !$0.app.isEmpty && !$0.isForWindow } ?? candidates.first { $0.app.isEmpty && !$0.isForWindow }
 	}
 }
